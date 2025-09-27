@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>教师登录</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <h2>教师登录</h2>
+    {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/portal/login">
+      <label>邮箱</label>
+      <input type="email" name="email" placeholder="teacher@example.com" required />
+      <label>密码</label>
+      <input type="password" name="password" placeholder="••••••••" required />
+      <button type="submit">登录</button>
+    </form>
+  </div>
+</body>
+</html>

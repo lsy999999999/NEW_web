@@ -1,0 +1,46 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<h2>我的班级</h2>
+<p>欢迎，{{ teacher.name }}（{{ teacher.email }}）</p>
+<div class="grid">
+  <div class="card">
+    <h3>最新导入批次</h3>
+    {% if batches %}
+      <ul>
+        {% for b in batches %}
+          <li>批次 #{{ b.id }} — 学期：{{ b.term }} — 状态：{{ b.status }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>暂无导入批次</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3>我的班级</h3>
+    {% if classes %}
+      <ul>
+      {% for c in classes %}
+        <li>{{ c.name }}</li>
+      {% endfor %}
+      </ul>
+      <p class="muted">请选择批次后进入学生列表：</p>
+      {% if batches %}
+        <form method="get" action="/portal/students">
+          <label>选择班级</label>
+          <select name="class_id">
+            {% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+          </select>
+          <label>选择批次</label>
+          <select name="batch_id">
+            {% for b in batches %}<option value="{{ b.id }}">#{{ b.id }} - {{ b.term }}</option>{% endfor %}
+          </select>
+          <button type="submit">进入学生列表</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <p>尚未绑定班级，请联系教务。</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

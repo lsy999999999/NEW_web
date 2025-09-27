@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>教师门户 SPA</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/antd@5/dist/reset.css" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/react-router-dom@6/umd/react-router-dom.development.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/antd@5/dist/antd.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/antd@5/dist/antd.min.js"></script>
+  <style>
+    body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,'Noto Sans CJK SC','Microsoft YaHei',sans-serif; }
+    .container { width:min(1100px,92%); margin: 24px auto; }
+    header { display:flex; justify-content:space-between; align-items:center; padding:12px 0; }
+    .brand { font-weight:600; }
+    .card { background:#fff; padding:16px; border:1px solid #eee; border-radius:12px; }
+    .muted{ color:#666; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const { useState, useEffect } = React;
+const { BrowserRouter, Routes, Route, Link, useNavigate, useSearchParams } = ReactRouterDOM;
+const { App: AntApp, message, Button, Form, Input, Select, Table, Card, Space, Typography } = antd;
+
+const api = {
+  async login({email, password}){ return req('/api/auth/login', {method:'POST', json:{email,password}}); },
+  async me(){ return req('/api/me'); },
+  async classes(){ return req('/api/teacher/classes'); },
+  async students(params){ return req('/api/teacher/students?'+new URLSearchParams(params)); },
+  async reportCard(params){ return req('/api/report-card?'+new URLSearchParams(params)); },
+  async ack(data){ return req('/api/ack',{method:'POST', json:data}); },
+  async correction(data){ return req('/api/corrections',{method:'POST', json:data}); },
+};
+
+async function req(url, opts={}){
+  const headers = opts.json ? {'Content-Type':'application/json'} : undefined;
+  const body = opts.json ? JSON.stringify(opts.json) : opts.body;
+  const r = await fetch(url, {credentials:'include', ...opts, headers, body});
+  if(!r.ok){
+    let msg = '请求失败';
+    try{ const d = await r.json(); msg = d.detail||JSON.stringify(d); }catch(e){}
+    throw new Error(msg);
+  }
+  if(r.status===204) return null;
+  return r.json();
+}
+
+function Layout(){
+  return (
+    <div className="container">
+      <header>
+        <div className="brand">成绩发布系统 · 教师门户（SPA）</div>
+        <Space>
+          <Link to="/">首页</Link>
+          <a href="/portal/login">切换到传统门户</a>
+        </Space>
+      </header>
+      <Routes>
+        <Route path="/" element={<Home/>} />
+        <Route path="/login" element={<Login/>} />
+        <Route path="/class" element={<ClassView/>} />
+        <Route path="/report" element={<ReportView/>} />
+      </Routes>
+    </div>
+  );
+}
+
+function Home(){
+  const nav = useNavigate();
+  const [me,setMe]=useState(null);
+  const [data,setData]=useState({classes:[],batches:[]});
+  useEffect(()=>{(async()=>{
+    try{ const m=await api.me(); setMe(m); const d=await api.classes(); setData(d);}catch(e){ nav('/login'); }
+  })();},[]);
+  const [form] = Form.useForm();
+  const onFinish=(v)=>{ nav(`/class?class_id=${v.class_id}&batch_id=${v.batch_id}`); };
+  return (
+    <AntApp>
+      <Card className="card">
+        <Typography.Title level={4}>我的班级</Typography.Title>
+        <p className="muted">欢迎，{me?.name}（{me?.email}）</p>
+        <Form form={form} layout="inline" onFinish={onFinish}>
+          <Form.Item name="class_id" label="班级" rules={[{required:true}]}>
+            <Select style={{minWidth:220}} options={data.classes.map(c=>({label:c.name,value:c.id}))} />
+          </Form.Item>
+          <Form.Item name="batch_id" label="批次" rules={[{required:true}]}>
+            <Select style={{minWidth:220}} options={data.batches.map(b=>({label:`#${b.id} · ${b.term}`,value:b.id}))} />
+          </Form.Item>
+          <Form.Item>
+            <Button type="primary" htmlType="submit">进入学生列表</Button>
+          </Form.Item>
+        </Form>
+      </Card>
+    </AntApp>
+  );
+}
+
+function Login(){
+  const nav = useNavigate();
+  const [form] = Form.useForm();
+  const onFinish = async (v)=>{
+    try{ await api.login(v); message.success('登录成功'); nav('/'); }
+    catch(e){ message.error(e.message); }
+  };
+  return (
+    <AntApp>
+      <Card className="card" style={{maxWidth:420, margin:'48px auto'}}>
+        <Typography.Title level={4}>教师登录</Typography.Title>
+        <Form form={form} layout="vertical" onFinish={onFinish}>
+          <Form.Item name="email" label="邮箱" rules={[{required:true}]}> <Input placeholder="teacher@example.com"/> </Form.Item>
+          <Form.Item name="password" label="密码" rules={[{required:true}]}> <Input.Password/> </Form.Item>
+          <Button type="primary" htmlType="submit" block>登录</Button>
+        </Form>
+      </Card>
+    </AntApp>
+  );
+}
+
+function ClassView(){
+  const [sp] = useSearchParams();
+  const [rows,setRows]=useState([]);
+  const class_id = sp.get('class_id');
+  const batch_id = sp.get('batch_id');
+  useEffect(()=>{(async()=>{ try{ setRows(await api.students({class_id,batch_id})); }catch(e){ message.error(e.message);} })();},[class_id,batch_id]);
+  const cols=[
+    {title:'姓名',dataIndex:'name'},
+    {title:'学号',dataIndex:'student_no'},
+    {title:'操作',render:(_,r)=> <Space>
+      <Link to={`/report?student_id=${r.id}&batch_id=${batch_id}`}>查看成绩单</Link>
+    </Space>}
+  ];
+  const ack=async()=>{ try{ await api.ack({class_id:Number(class_id), batch_id:Number(batch_id)}); message.success('已确认本班查阅'); }catch(e){ message.error(e.message);} };
+  return (
+    <AntApp>
+      <Space direction="vertical" style={{width:'100%'}}>
+        <Card className="card">
+          <Space>
+            <Button onClick={()=>history.back()}>返回</Button>
+            <Button type="primary" onClick={ack}>确认本班已查阅</Button>
+          </Space>
+        </Card>
+        <Card className="card">
+          <Typography.Title level={5}>学生列表（{rows.length}）</Typography.Title>
+          <Table size="middle" rowKey="id" dataSource={rows} columns={cols} pagination={{pageSize:15}} />
+        </Card>
+      </Space>
+    </AntApp>
+  );
+}
+
+function ReportView(){
+  const [sp] = useSearchParams();
+  const student_id = sp.get('student_id');
+  const batch_id = sp.get('batch_id');
+  const [data,setData]=useState(null);
+  const [form] = Form.useForm();
+  useEffect(()=>{(async()=>{ try{ setData(await api.reportCard({student_id,batch_id})); }catch(e){ message.error(e.message);} })();},[student_id,batch_id]);
+  if(!data) return null;
+  const submit = async (v)=>{
+    try{
+      await api.correction({student_id:Number(student_id), batch_id:Number(batch_id), field:v.field, new_value:v.new_value, note:v.note});
+      message.success('更正请求已提交'); form.resetFields();
+    }catch(e){ message.error(e.message); }
+  };
+  return (
+    <AntApp>
+      <Space direction="vertical" style={{width:'100%'}}>
+        <Card className="card">
+          <Typography.Title level={4}>{data.school_name} 成绩单（{data.term}）</Typography.Title>
+          <p><b>学生：</b>{data.student.name}（学号：{data.student.student_no}）</p>
+          <p><b>班级：</b>{data.class.name}　<b>班主任：</b>{data.teacher?.name||'-'}</p>
+          <Table size="small" rowKey={(r)=>r.subject+String(r.value)} dataSource={data.scores} pagination={false}
+                 columns={[{title:'科目',dataIndex:'subject'},{title:'分数',dataIndex:'value'},{title:'备注',dataIndex:'note'}]} />
+          <p style={{marginTop:8}}><b>总分：</b>{data.total ?? ''}　<b>平均分：</b>{data.avg ?? ''}</p>
+        </Card>
+        <Card className="card">
+          <Typography.Title level={5}>提交更正/补充（可选）</Typography.Title>
+          <Form form={form} layout="vertical" onFinish={submit}>
+            <Form.Item label="字段" name="field" rules={[{required:true}]}> <Input placeholder="如：数学 / 学号 / 姓名"/> </Form.Item>
+            <Form.Item label="建议值" name="new_value" rules={[{required:true}]}> <Input/> </Form.Item>
+            <Form.Item label="备注" name="note"> <Input.TextArea rows={3}/> </Form.Item>
+            <Button type="primary" htmlType="submit">提交更正</Button>
+          </Form>
+        </Card>
+      </Space>
+    </AntApp>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <BrowserRouter>
+    <Layout/>
+  </BrowserRouter>
+);
+</script>
+</body>
+</html>

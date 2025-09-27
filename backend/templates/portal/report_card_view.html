@@ -1,0 +1,17 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<h2>{{ school_name }} 成绩单（{{ term }}）</h2>
+<div class="report">
+  <p><b>学生：</b>{{ student.name }}（学号：{{ student.student_no }}）</p>
+  <p><b>班级：</b>{{ clazz.name }}　<b>班主任：</b>{{ teacher.name if teacher else '—' }}</p>
+  <table class="table">
+    <thead><tr><th>科目</th><th>分数</th><th>备注</th></tr></thead>
+    <tbody>
+    {% for r in scores %}
+      <tr><td>{{ r.subject }}</td><td>{{ '' if r.value is none else r.value }}</td><td>{{ r.note or '' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><b>总分：</b>{{ '' if total is none else total }}　<b>平均分：</b>{{ '' if avg is none else ('%.2f' % avg) }}</p>
+</div>
+{% endblock %}

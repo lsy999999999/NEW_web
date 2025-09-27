@@ -1,0 +1,23 @@
+{% extends 'portal/base.html' %}
+{% block content %}
+<h2>{{ clazz.name }} — 学生列表（批次 #{{ batch.id }} / 学期：{{ batch.term }}）</h2>
+<form method="post" action="/portal/ack">
+  <input type="hidden" name="class_id" value="{{ clazz.id }}" />
+  <input type="hidden" name="batch_id" value="{{ batch.id }}" />
+  <button type="submit">确认本班已查阅</button>
+</form>
+<table class="table">
+  <thead>
+    <tr><th>姓名</th><th>学号</th><th>操作</th></tr>
+  </thead>
+  <tbody>
+  {% for s in students %}
+    <tr>
+      <td>{{ s.name }}</td>
+      <td>{{ s.student_no }}</td>
+      <td><a class="btn" href="/portal/report?student_id={{ s.id }}&batch_id={{ batch.id }}">查看成绩单</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
